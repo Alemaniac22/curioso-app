@@ -3,8 +3,8 @@ import 'package:http/http.dart' as http;
 import '../models/curioso.dart';
 
 class PocketBaseService {
-  // La URL de tu PocketBase (asegúrate de que sea la correcta)
-  static const String baseUrl = 'https://contestar.alemaniac.online';
+  // URL de tu servidor en Railway (la que funcionaba antes)
+  static const String baseUrl = 'https://pocketbase-production-68dd.up.railway.app';
   static const String coleccion = 'curiosos';
 
   // Crear un nuevo curioso
@@ -69,7 +69,7 @@ class PocketBaseService {
   static Future<List<Curioso>> listarCuriososPorId(String creadorId) async {
     try {
       final response = await http.get(
-        Uri.parse('$baseUrl/api/collections/$coleccion/records?filter=(creadorId="$creadorId")'),
+        Uri.parse('$baseUrl/api/collections/$coleccion/records?filter=(creador_id="$creadorId")'),
       );
 
       if (response.statusCode == 200) {

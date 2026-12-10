@@ -17,6 +17,8 @@ dependencies:
   crypto: ^3.0.3
   share_plus: ^10.1.4
   app_links: ^6.4.1
+  real_page_flip: ^3.2.3
+  page_flip: ^0.2.5+1
 
 dev_dependencies:
   flutter_test:

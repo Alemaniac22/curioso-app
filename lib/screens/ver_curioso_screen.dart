@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:page_flip/page_flip.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/curioso.dart';
 import '../services/pocketbase_service.dart';
 import '../services/local_storage_service.dart';
+import 'home_screen.dart';
 
 class VerCuriosoScreen extends StatefulWidget {
   final String curiosoId;
@@ -19,13 +21,12 @@ class VerCuriosoScreen extends StatefulWidget {
   State<VerCuriosoScreen> createState() => _VerCuriosoScreenState();
 }
 
-class _VerCuriosoScreenState extends State<VerCuriosoScreen>
-    with SingleTickerProviderStateMixin {
+class _VerCuriosoScreenState extends State<VerCuriosoScreen> {
   Curioso? _curioso;
-  TabController? _tabController;
   bool _cargando = true;
   bool _esDueno = false;
   bool _guardando = false;
+  bool _letraManuscrita = true;
 
   final List<Color> _coloresParticipantes = [
     Colors.deepPurple,
@@ -39,14 +40,6 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
   void initState() {
     super.initState();
     _cargarCurioso();
-  }
-
-  @override
-  void dispose() {
-    final controller = _tabController;
-    _tabController = null;
-    controller?.dispose();
-    super.dispose();
   }
 
   Future<void> _cargarCurioso() async {
@@ -71,20 +64,6 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
       await PocketBaseService.actualizarCurioso(curioso);
     }
 
-    final totalTabs = curioso.participantes.length;
-
-    if (_tabController == null || _tabController!.length != totalTabs) {
-      final controllerAnterior = _tabController;
-      _tabController = null;
-      controllerAnterior?.dispose();
-
-      _tabController = TabController(
-        length: totalTabs,
-        vsync: this,
-        initialIndex: esDueno ? 0 : totalTabs - 1,
-      );
-    }
-
     setState(() {
       _curioso = curioso;
       _esDueno = esDueno;
@@ -107,18 +86,12 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
     final link = 'https://contestar.alemaniac.online/curioso/${_curioso!.id}';
     final mensaje = '¡Contesta mi curioso! 🎯\n\nAbre este enlace:\n$link';
     try {
-      await Share.share(
-        mensaje,
-        subject: '¡Contesta mi curioso!',
-      );
+      await Share.share(mensaje, subject: '¡Contesta mi curioso!');
     } catch (e) {
       await Clipboard.setData(ClipboardData(text: mensaje));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('📋 Enlace copiado'),
-            backgroundColor: Colors.green,
-          ),
+          const SnackBar(content: Text('📋 Enlace copiado'), backgroundColor: Colors.green),
         );
       }
     }
@@ -152,17 +125,13 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Selecciona a quién enviar el curioso completo (solo lectura):',
-                style: TextStyle(fontSize: 13),
-              ),
+              const Text('Selecciona a quién enviar el curioso completo:', style: TextStyle(fontSize: 13)),
               const SizedBox(height: 15),
               ...receptores.map((p) {
-                final seleccionado = seleccionados.contains(p.dispositivoId);
                 return CheckboxListTile(
                   title: Text(p.nombre),
                   subtitle: Text(p.email.isNotEmpty ? p.email : 'Sin email'),
-                  value: seleccionado,
+                  value: seleccionados.contains(p.dispositivoId),
                   onChanged: (v) {
                     setDialogState(() {
                       if (v == true) {
@@ -177,14 +146,9 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
             ElevatedButton.icon(
-              onPressed: seleccionados.isEmpty
-                  ? null
-                  : () => Navigator.pop(context, true),
+              onPressed: seleccionados.isEmpty ? null : () => Navigator.pop(context, true),
               icon: const Icon(Icons.share, size: 18),
               label: const Text('Compartir'),
               style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
@@ -196,31 +160,21 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
 
     if (confirmar == true && seleccionados.isNotEmpty) {
       setState(() => _guardando = true);
-      _curioso!.compartidoCon =
-          _curioso!.compartidoCon + seleccionados.toList();
+      _curioso!.compartidoCon = _curioso!.compartidoCon + seleccionados.toList();
       _curioso!.compartidoCon = _curioso!.compartidoCon.toSet().toList();
       await PocketBaseService.actualizarCurioso(_curioso!);
       if (mounted) setState(() => _guardando = false);
 
-      final link =
-          'https://contestar.alemaniac.online/curioso/${_curioso!.id}?lectura=1';
-      final mensaje =
-          '¡Mira el curioso completo! 📖\n\nAbre este enlace para leerlo:\n$link';
+      final link = 'https://contestar.alemaniac.online/curioso/${_curioso!.id}?lectura=1';
+      final mensaje = '¡Mira el curioso completo! 📖\n\nAbre este enlace para leerlo:\n$link';
       try {
-        await Share.share(
-          mensaje,
-          subject: '¡Mira el curioso completo!',
-        );
+        await Share.share(mensaje, subject: '¡Mira el curioso completo!');
       } catch (e) {
         await Clipboard.setData(ClipboardData(text: mensaje));
       }
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ Curioso compartido'),
-            backgroundColor: Colors.green,
-          ),
+          const SnackBar(content: Text('✅ Curioso compartido'), backgroundColor: Colors.green),
         );
       }
     }
@@ -228,161 +182,185 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
 
   @override
   Widget build(BuildContext context) {
-    final esReceptor = !_esDueno;
+    if (_cargando) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_curioso == null) {
+      return const Scaffold(body: Center(child: Text('Curioso no encontrado')));
+    }
+
+    final List<Widget> paginas = [
+      _buildPortada(),
+      ..._curioso!.participantes.asMap().entries.map((entry) {
+        final i = entry.key;
+        final p = entry.value;
+        final color = _coloresParticipantes[i % _coloresParticipantes.length];
+        return _buildTabParticipante(p, color);
+      }),
+    ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF8DC),
+      backgroundColor: Colors.grey,
       appBar: AppBar(
         backgroundColor: Colors.deepPurple,
-        title: Text(
-          esReceptor ? 'Personas que contestan' : 'Curioso',
-          style: const TextStyle(color: Colors.white),
+        leading: IconButton(
+          icon: const Icon(Icons.home, color: Colors.white),
+          onPressed: () => Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (context) => const HomeScreen()),
+            (route) => false,
+          ),
         ),
+        title: Text(_esDueno ? 'Mis Curioso' : 'Personas que contestan', style: const TextStyle(color: Colors.white)),
         actions: [
           if (_guardando)
             const Padding(
               padding: EdgeInsets.all(16),
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Colors.white),
-              ),
+              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
             )
           else
-            IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.white),
-              onPressed: _cargarCurioso,
+            Row(
+              children: [
+                const Icon(Icons.edit, color: Colors.white, size: 16),
+                Switch(
+                  value: _letraManuscrita,
+                  activeColor: Colors.amber,
+                  onChanged: (v) => setState(() => _letraManuscrita = v),
+                ),
+                const Icon(Icons.text_fields, color: Colors.white, size: 16),
+              ],
             ),
         ],
-        bottom: _tabController != null && _curioso != null
-            ? TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                indicatorColor: Colors.white,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white70,
-                tabs: _buildTabs(),
-              )
-            : null,
       ),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/fondo_curioso.png',
-              fit: BoxFit.cover,
-            ),
+      body: Center(
+        child: Container(
+          margin: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 20, spreadRadius: 5)],
           ),
-          Positioned.fill(
-            child: Container(color: Colors.white.withValues(alpha: 0.75)),
+          child: PageFlipWidget(
+            key: GlobalKey<PageFlipWidgetState>(),
+            backgroundColor: Colors.grey[300]!,
+            lastPage: _buildFinCuaderno(),
+            children: paginas,
           ),
-          _cargando
-              ? const Center(child: CircularProgressIndicator())
-              : _curioso == null
-                  ? _buildNoEncontrado()
-                  : _tabController == null
-                      ? const Center(child: CircularProgressIndicator())
-                      : SafeArea(
-                          child: TabBarView(
-                            controller: _tabController,
-                            children: _buildTabViews(),
-                          ),
-                        ),
-        ],
+        ),
       ),
     );
   }
-
-  Widget _buildNoEncontrado() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error, size: 80, color: Colors.red),
-          SizedBox(height: 20),
-          Text('Curioso no encontrado',
-              style: TextStyle(fontSize: 20, color: Colors.grey)),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildTabs() {
-    if (_curioso == null) return [];
-
-    final tabs = <Widget>[];
-    for (int i = 0; i < _curioso!.participantes.length; i++) {
-      final p = _curioso!.participantes[i];
-      final color = _coloresParticipantes[i % _coloresParticipantes.length];
-
-      tabs.add(
-        Tab(
+  Widget _buildFinCuaderno() {
+    return Container(
+      color: const Color(0xFFFFF8DC),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(30.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration:
-                        BoxDecoration(color: color, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    p.nombre,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              if (p.esDueno)
-                const Text('Dueño',
-                    style: TextStyle(fontSize: 10, color: Colors.white70)),
+              const Icon(Icons.menu_book, size: 80, color: Colors.deepPurple),
+              const SizedBox(height: 20),
+              Text('Fin del cuaderno', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 28, fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+              const SizedBox(height: 40),
+              Text('¿Te gustó la experiencia?', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 18, color: Colors.black54)),
             ],
           ),
         ),
-      );
-    }
-    return tabs;
+      ),
+    );
   }
 
-  List<Widget> _buildTabViews() {
-    if (_curioso == null) return [];
-
-    final views = <Widget>[];
-    for (int i = 0; i < _curioso!.participantes.length; i++) {
-      final p = _curioso!.participantes[i];
-      final color = _coloresParticipantes[i % _coloresParticipantes.length];
-      views.add(_buildTabParticipante(p, color));
-    }
-    return views;
+  Widget _buildPortada() {
+    return Container(
+      decoration: const BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage('assets/images/portada_azul.png'),
+          fit: BoxFit.cover,
+        ),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(40.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(height: 80),
+              Text(
+                _curioso!.nombre,
+                style: TextStyle(
+                  fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+                  fontSize: 40,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Creado por: ${_curioso!.participantes.firstWhere((p) => p.esDueno).nombre}',
+                style: TextStyle(
+                  fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+                  fontSize: 20,
+                  color: Colors.black54,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Correo: ${_curioso!.creadorEmail}',
+                style: TextStyle(
+                  fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+                  fontSize: 16,
+                  color: Colors.black54,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Invitados: ${_curioso!.maxReceptores} personas',
+                style: TextStyle(
+                  fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+                  fontSize: 16,
+                  color: Colors.black54,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                _tiempoRestante(),
+                style: TextStyle(
+                  fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+                  fontSize: 16,
+                  color: Colors.black54,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildTabParticipante(Participante participante, Color color) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      decoration: const BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage('assets/images/hoja_cuadriculada.png'),
+          fit: BoxFit.cover,
+        ),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.only(left: 50, top: 40, right: 30, bottom: 30),
         children: [
           _buildCabecera(
             nombre: participante.nombre,
             esDueno: participante.esDueno,
-            subtitulo:
-                'Contestó: ${_formatearFecha(participante.fechaContestado)}',
+            subtitulo: 'Contestó: ${_formatearFecha(participante.fechaContestado)}',
             color: color,
           ),
           const SizedBox(height: 20),
-          const Text('Sus respuestas a las 10 preguntas:',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text('Sus respuestas a las 10 preguntas:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
           ..._curioso!.preguntas.asMap().entries.map((entry) {
-            final respuesta =
-                participante.respuestas10Fijas[entry.key.toString()];
-            final textoRespuesta =
-                (respuesta == null || respuesta.isEmpty) ? '—' : respuesta;
+            final respuesta = participante.respuestas10Fijas[entry.key.toString()];
+            final textoRespuesta = (respuesta == null || respuesta.isEmpty) ? '—' : respuesta;
             return _buildPreguntaConRespuesta(
               numero: entry.key + 1,
               pregunta: entry.value,
@@ -391,11 +369,7 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
           }),
           if (participante.preguntaExtra.isNotEmpty) ...[
             const SizedBox(height: 20),
-            const Text('❓ Su pregunta extra:',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.purple)),
+            Text('❓ Su pregunta extra:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black)),
             const SizedBox(height: 10),
             _buildPreguntaExtra(
               pregunta: participante.preguntaExtra,
@@ -405,11 +379,7 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
           ],
           if (participante.respuestasAExtras.isNotEmpty) ...[
             const SizedBox(height: 20),
-            const Text('❓ Sus respuestas a extras de otros:',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.purple)),
+            Text('❓ Sus respuestas a extras de otros:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black)),
             const SizedBox(height: 10),
             ...participante.respuestasAExtras.entries.map((entry) {
               final autor = _buscarAutorPregunta(entry.key);
@@ -428,39 +398,27 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _curioso!.estaCompleto ||
-                        _curioso!.receptores.length >= _curioso!.maxReceptores
+                onPressed: _curioso!.estaCompleto || _curioso!.receptores.length >= _curioso!.maxReceptores
                     ? _compartirCuriosoCompleto
                     : _enviarANuevoReceptor,
                 icon: Icon(
-                  _curioso!.estaCompleto ||
-                          _curioso!.receptores.length >=
-                              _curioso!.maxReceptores
+                  _curioso!.estaCompleto || _curioso!.receptores.length >= _curioso!.maxReceptores
                       ? Icons.share
                       : Icons.send,
                   color: Colors.white,
                 ),
                 label: Text(
-                  _curioso!.estaCompleto ||
-                          _curioso!.receptores.length >=
-                              _curioso!.maxReceptores
+                  _curioso!.estaCompleto || _curioso!.receptores.length >= _curioso!.maxReceptores
                       ? 'Compartir curioso'
                       : 'Enviar a nuevo receptor',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      _curioso!.estaCompleto ||
-                              _curioso!.receptores.length >=
-                                  _curioso!.maxReceptores
-                          ? Colors.deepPurple
-                          : Colors.green,
+                  backgroundColor: _curioso!.estaCompleto || _curioso!.receptores.length >= _curioso!.maxReceptores
+                      ? Colors.deepPurple
+                      : Colors.green,
                   padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                 ),
               ),
             ),
@@ -484,17 +442,14 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: Colors.orange, width: 2),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            Icon(Icons.notification_important, color: Colors.orange, size: 24),
-            SizedBox(width: 10),
+            const Icon(Icons.notification_important, color: Colors.orange, size: 24),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 'Tienes preguntas extra pendientes de contestar',
-                style: TextStyle(
-                    color: Colors.orange,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13),
+                style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 14),
               ),
             ),
           ],
@@ -539,33 +494,25 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
               Expanded(
                 child: Text(
                   pregunta,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: Colors.orange),
+                  style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 3),
-          Text('Pregunta de: $autor',
-              style: TextStyle(
-                  fontStyle: FontStyle.italic,
-                  fontSize: 12,
-                  color: Colors.orange[300])),
+          Text('Pregunta de: $autor', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontStyle: FontStyle.italic, fontSize: 14, color: Colors.black54)),
           if (respuestaOriginal.isNotEmpty) ...[
             const SizedBox(height: 5),
-            Text('💬 $autor: "$respuestaOriginal"',
-                style: const TextStyle(fontSize: 13, color: Colors.black87)),
+            Text('💬 $autor: "$respuestaOriginal"', style: const TextStyle(fontFamily: 'Roboto', fontSize: 12, color: Colors.black87)),
           ],
           const SizedBox(height: 10),
           TextField(
             controller: controller,
+            style: const TextStyle(fontFamily: 'Roboto', fontSize: 14),
             decoration: InputDecoration(
               labelText: 'Tu respuesta',
               hintText: 'Escribe aquí tu respuesta',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               prefixIcon: const Icon(Icons.edit_note, color: Colors.orange),
               filled: true,
               fillColor: Colors.white,
@@ -588,8 +535,7 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.orange,
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ),
@@ -602,12 +548,10 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
     if (_curioso == null) return;
     setState(() => _guardando = true);
 
-    final participantesActualizados =
-        List<Participante>.from(_curioso!.participantes);
+    final participantesActualizados = List<Participante>.from(_curioso!.participantes);
     final dueno = participantesActualizados.firstWhere((p) => p.esDueno);
 
-    final nuevasRespuestas =
-        Map<String, String>.from(dueno.respuestasAExtras);
+    final nuevasRespuestas = Map<String, String>.from(dueno.respuestasAExtras);
     nuevasRespuestas[pregunta] = respuesta.trim();
 
     final duenoActualizado = Participante(
@@ -634,10 +578,7 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
 
     if (exito) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ Respuesta guardada'),
-          backgroundColor: Colors.green,
-        ),
+        const SnackBar(content: Text('✅ Respuesta guardada'), backgroundColor: Colors.green),
       );
       _cargarCurioso();
     }
@@ -654,8 +595,7 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
   Participante? _buscarParticipantePorPregunta(String pregunta) {
     if (_curioso == null) return null;
     try {
-      return _curioso!.participantes
-          .firstWhere((p) => p.preguntaExtra == pregunta);
+      return _curioso!.participantes.firstWhere((p) => p.preguntaExtra == pregunta);
     } catch (_) {
       return null;
     }
@@ -680,51 +620,30 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
         children: [
           Row(
             children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration:
-                    BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
+              Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
               const SizedBox(width: 10),
               Text(
                 nombre,
-                style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: color),
+                style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 20, fontWeight: FontWeight.bold, color: color),
               ),
               if (esDueno) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text('Dueño',
-                      style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
+                  child: const Text('Dueño', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
               ],
             ],
           ),
           const SizedBox(height: 5),
-          Text(subtitulo,
-              style: TextStyle(color: Colors.grey[700], fontSize: 13)),
+          Text(subtitulo, style: TextStyle(color: Colors.grey[700], fontSize: 13)),
           const SizedBox(height: 5),
           Row(
             children: [
               Icon(Icons.access_time, size: 14, color: Colors.grey[600]),
               const SizedBox(width: 5),
-              Text(_tiempoRestante(),
-                  style: TextStyle(
-                      color: Colors.grey[600],
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold)),
+              Text(_tiempoRestante(), style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.bold)),
             ],
           ),
         ],
@@ -748,12 +667,9 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$numero. $pregunta',
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 15)),
+          Text('$numero. $pregunta', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontWeight: FontWeight.bold, fontSize: 15)),
           const SizedBox(height: 8),
-          Text(respuesta,
-              style: const TextStyle(fontSize: 14, color: Colors.black87)),
+          Text(respuesta, style: const TextStyle(fontFamily: 'Roboto', fontSize: 14, color: Colors.black87)),
         ],
       ),
     );
@@ -780,23 +696,14 @@ class _VerCuriosoScreenState extends State<VerCuriosoScreen>
               const Icon(Icons.help_outline, color: Colors.purple, size: 18),
               const SizedBox(width: 5),
               Expanded(
-                child: Text(pregunta,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: Colors.purple)),
+                child: Text(pregunta, style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontWeight: FontWeight.bold, fontSize: 15, color: Colors.black)),
               ),
             ],
           ),
           const SizedBox(height: 3),
-          Text('Pregunta de: $autor',
-              style: TextStyle(
-                  fontStyle: FontStyle.italic,
-                  fontSize: 12,
-                  color: Colors.purple[300])),
+          Text('Pregunta de: $autor', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontStyle: FontStyle.italic, fontSize: 12, color: Colors.black54)),
           const SizedBox(height: 8),
-          Text(respuesta,
-              style: const TextStyle(fontSize: 14, color: Colors.black87)),
+          Text(respuesta, style: const TextStyle(fontFamily: 'Roboto', fontSize: 14, color: Colors.black87)),
         ],
       ),
     );

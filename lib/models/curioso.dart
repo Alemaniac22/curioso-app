@@ -29,7 +29,6 @@ class Curioso {
         fechaExpiracion = fechaExpiracion ?? DateTime.now().add(const Duration(days: 1)),
         compartidoCon = compartidoCon ?? [];
 
-  // Getters útiles
   bool get estaCompleto => estadoGeneral == 'completado';
   bool get estaExpirado => DateTime.now().isAfter(fechaExpiracion);
 
@@ -56,19 +55,20 @@ class Curioso {
     return pendientes;
   }
 
+  // --- MAPEO PARA POCKETBASE (SNAKE_CASE) ---
   Map<String, dynamic> toJson() {
     return {
       'nombre': nombre,
-      'creadorId': creadorId,
-      'creadorEmail': creadorEmail,
+      'creador_id': creadorId,
+      'creador_email': creadorEmail,
       'preguntas': preguntas,
       'participantes': participantes.map((p) => p.toJson()).toList(),
-      'maxReceptores': maxReceptores,
-      'estadoGeneral': estadoGeneral,
-      'fechaCreacion': fechaCreacion.toIso8601String(),
-      'fechaExpiracion': fechaExpiracion.toIso8601String(),
-      'leidoPorDueno': leidoPorDueno,
-      'compartidoCon': compartidoCon,
+      'max_receptores': maxReceptores,
+      'estado_general': estadoGeneral,
+      'fecha_creacion': fechaCreacion.toIso8601String(),
+      'fecha_expiracion': fechaExpiracion.toIso8601String(),
+      'leido_por_dueno': leidoPorDueno,
+      'compartido_con': compartidoCon,
     };
   }
 
@@ -76,22 +76,22 @@ class Curioso {
     return Curioso(
       id: id,
       nombre: json['nombre'] ?? '',
-      creadorId: json['creadorId'] ?? '',
-      creadorEmail: json['creadorEmail'] ?? '',
+      creadorId: json['creador_id'] ?? '',
+      creadorEmail: json['creador_email'] ?? '',
       preguntas: List<String>.from(json['preguntas'] ?? []),
       participantes: (json['participantes'] as List? ?? [])
           .map((p) => Participante.fromJson(p))
           .toList(),
-      maxReceptores: json['maxReceptores'] ?? 3,
-      estadoGeneral: json['estadoGeneral'] ?? 'en_progreso',
-      fechaCreacion: json['fechaCreacion'] != null 
-          ? DateTime.parse(json['fechaCreacion']) 
+      maxReceptores: json['max_receptores'] ?? 3,
+      estadoGeneral: json['estado_general'] ?? 'en_progreso',
+      fechaCreacion: json['fecha_creacion'] != null 
+          ? DateTime.parse(json['fecha_creacion']) 
           : DateTime.now(),
-      fechaExpiracion: json['fechaExpiracion'] != null 
-          ? DateTime.parse(json['fechaExpiracion']) 
+      fechaExpiracion: json['fecha_expiracion'] != null 
+          ? DateTime.parse(json['fecha_expiracion']) 
           : DateTime.now().add(const Duration(days: 1)),
-      leidoPorDueno: json['leidoPorDueno'] ?? false,
-      compartidoCon: List<String>.from(json['compartidoCon'] ?? []),
+      leidoPorDueno: json['leido_por_dueno'] ?? false,
+      compartidoCon: List<String>.from(json['compartido_con'] ?? []),
     );
   }
 }
@@ -121,18 +121,19 @@ class Participante {
     required this.fechaContestado,
   });
 
+  // --- MAPEO PARA POCKETBASE (SNAKE_CASE) ---
   Map<String, dynamic> toJson() {
     return {
       'nombre': nombre,
       'email': email,
-      'dispositivoId': dispositivoId,
-      'esDueno': esDueno,
+      'dispositivo_id': dispositivoId,
+      'es_dueno': esDueno,
       'orden': orden,
-      'respuestas10Fijas': respuestas10Fijas,
-      'preguntaExtra': preguntaExtra,
-      'respuestaSuPregunta': respuestaSuPregunta,
-      'respuestasAExtras': respuestasAExtras,
-      'fechaContestado': fechaContestado.toIso8601String(),
+      'respuestas10_fijas': respuestas10Fijas,
+      'pregunta_extra': preguntaExtra,
+      'respuesta_su_pregunta': respuestaSuPregunta,
+      'respuestas_a_extras': respuestasAExtras,
+      'fecha_contestado': fechaContestado.toIso8601String(),
     };
   }
 
@@ -140,15 +141,15 @@ class Participante {
     return Participante(
       nombre: json['nombre'] ?? '',
       email: json['email'] ?? '',
-      dispositivoId: json['dispositivoId'] ?? '',
-      esDueno: json['esDueno'] ?? false,
+      dispositivoId: json['dispositivo_id'] ?? '',
+      esDueno: json['es_dueno'] ?? false,
       orden: json['orden'] ?? 1,
-      respuestas10Fijas: Map<String, String>.from(json['respuestas10Fijas'] ?? {}),
-      preguntaExtra: json['preguntaExtra'] ?? '',
-      respuestaSuPregunta: json['respuestaSuPregunta'] ?? '',
-      respuestasAExtras: Map<String, String>.from(json['respuestasAExtras'] ?? {}),
-      fechaContestado: json['fechaContestado'] != null 
-          ? DateTime.parse(json['fechaContestado']) 
+      respuestas10Fijas: Map<String, String>.from(json['respuestas10_fijas'] ?? {}),
+      preguntaExtra: json['pregunta_extra'] ?? '',
+      respuestaSuPregunta: json['respuesta_su_pregunta'] ?? '',
+      respuestasAExtras: Map<String, String>.from(json['respuestas_a_extras'] ?? {}),
+      fechaContestado: json['fecha_contestado'] != null 
+          ? DateTime.parse(json['fecha_contestado']) 
           : DateTime.now(),
     );
   }

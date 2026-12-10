@@ -195,38 +195,56 @@ class _MisCuriososScreenState extends State<MisCuriososScreen> {
             children: [
               Row(
                 children: [
-                  Container(width: 12, height: 12, decoration: BoxDecoration(color: colorEstado, shape: BoxShape.circle)),
-                  const SizedBox(width: 10),
+                  // MINIATURA DE LA PORTADA AZUL
+                  Container(
+                    width: 50,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      image: const DecorationImage(
+                        image: AssetImage('assets/images/portada_azul.png'),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 15),
                   Expanded(
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(curioso.nombre, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                        Row(
+                          children: [
+                            Container(width: 10, height: 10, decoration: BoxDecoration(color: colorEstado, shape: BoxShape.circle)),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(curioso.nombre, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                            ),
+                            if (completo) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(8)),
+                                child: const Text('Completo', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ],
                         ),
-                        if (completo) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(8)),
-                            child: const Text('Completo', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                          ),
-                        ],
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(Icons.access_time, size: 16, color: Colors.grey[600]),
+                            const SizedBox(width: 5),
+                            Text(tiempo, style: TextStyle(color: expirado ? Colors.orange : Colors.grey[600], fontWeight: FontWeight.bold)),
+                            const SizedBox(width: 15),
+                            Icon(Icons.people, size: 16, color: Colors.grey[600]),
+                            const SizedBox(width: 5),
+                            Text('${curioso.receptores.length}/${curioso.maxReceptores}', style: TextStyle(color: Colors.grey[600])),
+                          ],
+                        ),
                       ],
                     ),
                   ),
                   IconButton(icon: const Icon(Icons.delete, color: Colors.red, size: 20), onPressed: () => _eliminarCurioso(curioso)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Icon(Icons.access_time, size: 16, color: Colors.grey[600]),
-                  const SizedBox(width: 5),
-                  Text(tiempo, style: TextStyle(color: expirado ? Colors.orange : Colors.grey[600], fontWeight: FontWeight.bold)),
-                  const SizedBox(width: 15),
-                  Icon(Icons.people, size: 16, color: Colors.grey[600]),
-                  const SizedBox(width: 5),
-                  Text('${curioso.receptores.length}/${curioso.maxReceptores}', style: TextStyle(color: Colors.grey[600])),
                 ],
               ),
               const SizedBox(height: 10),

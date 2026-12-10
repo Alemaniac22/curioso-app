@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:page_flip/page_flip.dart';
 import '../models/curioso.dart';
 import '../services/pocketbase_service.dart';
 import '../services/local_storage_service.dart';
 import 'home_screen.dart';
+import 'crear_curioso_screen.dart';
 
 class ContestarRondaScreen extends StatefulWidget {
   final String curiosoId;
@@ -18,14 +20,15 @@ class ContestarRondaScreen extends StatefulWidget {
   State<ContestarRondaScreen> createState() => _ContestarRondaScreenState();
 }
 
-class _ContestarRondaScreenState extends State<ContestarRondaScreen>
-    with SingleTickerProviderStateMixin {
+class _ContestarRondaScreenState extends State<ContestarRondaScreen> {
   Curioso? _curioso;
-  TabController? _tabController;
   bool _cargando = true;
   bool _enviando = false;
   bool _modoReingreso = false;
   String _miUuid = '';
+  
+  // Switch Global para toda la app (en esta pantalla)
+  bool _letraManuscrita = true; 
 
   final _nombreController = TextEditingController();
   final _emailController = TextEditingController();
@@ -60,9 +63,6 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
     for (final c in _respuestasExtrasControllers.values) {
       c.dispose();
     }
-    final controller = _tabController;
-    _tabController = null;
-    controller?.dispose();
     super.dispose();
   }
 
@@ -98,25 +98,10 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
       }
       for (final p in curioso.participantes) {
         if (p.preguntaExtra.isNotEmpty) {
-          _respuestasExtrasControllers[p.preguntaExtra] =
-              TextEditingController();
+          _respuestasExtrasControllers[p.preguntaExtra] = TextEditingController();
         }
       }
     }
-
-    final totalTabs = modoReingreso
-        ? curioso.participantes.length
-        : curioso.participantes.length + 1;
-
-    final controllerAnterior = _tabController;
-    _tabController = null;
-    controllerAnterior?.dispose();
-
-    _tabController = TabController(
-      length: totalTabs,
-      vsync: this,
-      initialIndex: widget.forzarPestanaEscribir ? totalTabs - 1 : (modoReingreso ? 0 : totalTabs - 1),
-    );
 
     setState(() {
       _curioso = curioso;
@@ -133,24 +118,20 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
         _mensaje('Ingresa tu nombre');
         return;
       }
-
       for (final entry in _respuestasControllers.entries) {
         if (entry.value.text.trim().isEmpty) {
           _mensaje('Contesta todas las preguntas');
           return;
         }
       }
-
       for (final entry in _respuestasExtrasControllers.entries) {
         if (entry.value.text.trim().isEmpty) {
           _mensaje('Contesta las preguntas extra de otros');
           return;
         }
       }
-
       final preguntaExtra = _preguntaExtraController.text.trim();
       final respuestaMiPregunta = _respuestaMiPreguntaController.text.trim();
-
       if (preguntaExtra.isNotEmpty && respuestaMiPregunta.isEmpty) {
         _mensaje('Responde tu propia pregunta extra');
         return;
@@ -167,25 +148,18 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
     setState(() => _enviando = true);
 
     if (_modoReingreso) {
-      final participantesActualizados =
-          List<Participante>.from(_curioso!.participantes);
-      final index = participantesActualizados.indexWhere(
-          (p) => p.dispositivoId == _miUuid);
-
+      final participantesActualizados = List<Participante>.from(_curioso!.participantes);
+      final index = participantesActualizados.indexWhere((p) => p.dispositivoId == _miUuid);
       if (index == -1) {
         setState(() => _enviando = false);
         _mensaje('Error: no se encontró tu hoja');
         return;
       }
-
       final actual = participantesActualizados[index];
-      final nuevasRespuestas =
-          Map<String, String>.from(actual.respuestasAExtras);
-
+      final nuevasRespuestas = Map<String, String>.from(actual.respuestasAExtras);
       for (final entry in _respuestasExtrasControllers.entries) {
         nuevasRespuestas[entry.key] = entry.value.text.trim();
       }
-
       participantesActualizados[index] = Participante(
         nombre: actual.nombre,
         email: actual.email,
@@ -198,7 +172,6 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
         respuestasAExtras: nuevasRespuestas,
         fechaContestado: DateTime.now(),
       );
-
       _curioso!.participantes = participantesActualizados;
     } else {
       final respuestas10Fijas = <String, String>{};
@@ -207,12 +180,10 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
         respuestas10Fijas[indice.toString()] = entry.value.text.trim();
         indice++;
       }
-
       final respuestasAExtras = <String, String>{};
       for (final entry in _respuestasExtrasControllers.entries) {
         respuestasAExtras[entry.key] = entry.value.text.trim();
       }
-
       final nuevoParticipante = Participante(
         nombre: _nombreController.text.trim(),
         email: _emailController.text.trim(),
@@ -225,9 +196,7 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
         respuestasAExtras: respuestasAExtras,
         fechaContestado: DateTime.now(),
       );
-
-      final participantesActualizados =
-          List<Participante>.from(_curioso!.participantes);
+      final participantesActualizados = List<Participante>.from(_curioso!.participantes);
       participantesActualizados.add(nuevoParticipante);
       _curioso!.participantes = participantesActualizados;
     }
@@ -239,7 +208,6 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
     final exito = await PocketBaseService.actualizarCurioso(_curioso!);
 
     if (!mounted) return;
-
     if (exito) {
       await LocalStorageService.marcarComoContestado(widget.curiosoId);
       if (mounted) {
@@ -261,7 +229,31 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_cargando) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_curioso == null) {
+      return const Scaffold(body: Center(child: Text('Curioso no encontrado')));
+    }
+
+    final List<Widget> paginas = [
+      _buildPortada(),
+      _buildInstrucciones(),
+      ..._curioso!.participantes.asMap().entries.map((entry) {
+        final i = entry.key;
+        final p = entry.value;
+        final color = _coloresParticipantes[i % _coloresParticipantes.length];
+        final esMia = p.dispositivoId == _miUuid;
+        if (esMia && _modoReingreso) {
+          return _buildMiHojaReingreso(p, color);
+        }
+        return _buildTabParticipanteLectura(p, color);
+      }),
+      if (!_modoReingreso) _buildFormularioCompleto(),
+    ];
+
     return Scaffold(
+      backgroundColor: Colors.grey,
       appBar: AppBar(
         backgroundColor: Colors.deepPurple,
         leading: IconButton(
@@ -274,209 +266,206 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
             );
           },
         ),
-        title: Text(
-          _modoReingreso ? 'Completar Extras' : 'Contestar Curioso',
-          style: const TextStyle(color: Colors.white),
-        ),
-        bottom: _tabController != null && _curioso != null
-            ? TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                indicatorColor: Colors.white,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white70,
-                tabs: _buildTabs(),
-              )
-            : null,
-      ),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/fondo_curioso.png',
-              fit: BoxFit.cover,
+        title: const Text('Cuaderno Curioso', style: TextStyle(color: Colors.white)),
+        actions: [
+          // SWITCH EN LA APPBAR (GLOBAL)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              children: [
+                const Icon(Icons.edit, color: Colors.white, size: 16),
+                Switch(
+                  value: _letraManuscrita,
+                  activeColor: Colors.amber,
+                  onChanged: (value) {
+                    setState(() {
+                      _letraManuscrita = value;
+                    });
+                  },
+                ),
+                const Icon(Icons.text_fields, color: Colors.white, size: 16),
+              ],
             ),
           ),
-          Positioned.fill(
-            child: Container(color: Colors.white.withValues(alpha: 0.75)),
+        ],
+      ),
+      body: Center(
+        child: Container(
+          margin: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.3),
+                blurRadius: 20,
+                spreadRadius: 5,
+              ),
+            ],
           ),
-          _cargando
-              ? const Center(child: CircularProgressIndicator())
-              : _curioso == null
-                  ? _buildNoEncontrado()
-                  : _tabController == null
-                      ? const Center(child: CircularProgressIndicator())
-                      : SafeArea( 
-                          child: TabBarView(
-                            controller: _tabController,
-                            children: _buildTabViews(),
-                          ),
-                        ),
-        ],
+          child: PageFlipWidget(
+            key: GlobalKey<PageFlipWidgetState>(),
+            backgroundColor: Colors.grey[300]!,
+            lastPage: _buildFinCuaderno(),
+            children: paginas,
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildNoEncontrado() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error, size: 80, color: Colors.red),
-          SizedBox(height: 20),
-          Text('Curioso no encontrado',
-              style: TextStyle(fontSize: 20, color: Colors.grey)),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildTabs() {
-    if (_curioso == null) return [];
-
-    final tabs = <Widget>[];
-    for (int i = 0; i < _curioso!.participantes.length; i++) {
-      final p = _curioso!.participantes[i];
-      final color = _coloresParticipantes[i % _coloresParticipantes.length];
-      final esMia = p.dispositivoId == _miUuid;
-
-      tabs.add(
-        Tab(
+  Widget _buildFinCuaderno() {
+    return Container(
+      color: const Color(0xFFFFF8DC),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(30.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration:
-                        BoxDecoration(color: color, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    esMia ? '${p.nombre} (Tú)' : p.nombre,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.bold),
-                  ),
-                ],
+              const Icon(Icons.menu_book, size: 80, color: Colors.deepPurple),
+              const SizedBox(height: 20),
+              const Text(
+                'Fin del cuaderno',
+                style: TextStyle(fontFamily: 'cursive', fontSize: 28, fontWeight: FontWeight.bold, color: Colors.deepPurple),
               ),
-              if (p.esDueno)
-                const Text('Dueño',
-                    style: TextStyle(fontSize: 10, color: Colors.white70))
-              else if (esMia)
-                const Text('Tu hoja',
-                    style: TextStyle(fontSize: 10, color: Colors.white70)),
+              const SizedBox(height: 40),
+              const Text(
+                '¿Te gustó la experiencia?',
+                style: TextStyle(fontSize: 18, color: Colors.black54),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const CrearCuriosoScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.add, color: Colors.white),
+                  label: const Text('Crear mi propio Curioso', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.deepPurple,
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
-      );
-    }
-
-    if (!_modoReingreso) {
-      tabs.add(
-        const Tab(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.edit_note, size: 18),
-              SizedBox(width: 4),
-              Text('Tu hoja', style: TextStyle(fontSize: 14)),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return tabs;
+      ),
+    );
   }
 
-  List<Widget> _buildTabViews() {
-    if (_curioso == null) return [];
+  Widget _buildPortada() {
+    return Container(
+      decoration: const BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage('assets/images/portada_azul.png'),
+          fit: BoxFit.cover,
+        ),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(40.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(height: 100),
+              Text(
+                _curioso!.nombre,
+                style: TextStyle(
+                  fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+                  fontSize: 40,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Creado por: ${_curioso!.participantes.firstWhere((p) => p.esDueno).nombre}',
+                style: TextStyle(
+                  fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+                  fontSize: 20,
+                  color: Colors.black54,
+                ),
+              ),
+              const Spacer(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-    final views = <Widget>[];
-    for (int i = 0; i < _curioso!.participantes.length; i++) {
-      final p = _curioso!.participantes[i];
-      final color = _coloresParticipantes[i % _coloresParticipantes.length];
-      final esMia = p.dispositivoId == _miUuid;
-
-      if (esMia && _modoReingreso) {
-        views.add(_buildMiHojaReingreso(p, color));
-      } else {
-        views.add(_buildTabParticipanteLectura(p, color));
-      }
-    }
-
-    if (!_modoReingreso) {
-      views.add(_buildFormularioCompleto());
-    }
-
-    return views;
+  Widget _buildInstrucciones() {
+    return Container(
+      decoration: const BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage('assets/images/hoja_cuadriculada.png'),
+          fit: BoxFit.cover,
+        ),
+      ),
+      padding: const EdgeInsets.only(left: 50, top: 40, right: 30, bottom: 30),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.info_outline, size: 60, color: Colors.blueGrey),
+          const SizedBox(height: 20),
+          Text(
+            'Instrucciones',
+            style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 30, fontWeight: FontWeight.bold, color: Colors.black87),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            '1. Busca la hoja que dice "Tu hoja" al final del cuaderno.\n\n'
+            '2. Contesta las 10 preguntas y envía.\n\n'
+            '3. Si ya contestaste, busca tu nombre para ver tus respuestas y contesta las preguntas extra.',
+            style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 18, height: 1.5, color: Colors.black87),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildMiHojaReingreso(Participante p, Color color) {
     final pendientes = _curioso!.preguntasExtraPendientes(p);
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 80,
+    return Container(
+      decoration: const BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage('assets/images/hoja_cuadriculada.png'),
+          fit: BoxFit.cover,
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: ListView(
+        padding: const EdgeInsets.only(left: 50, top: 40, right: 30, bottom: 30),
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: color, width: 2),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration:
-                      BoxDecoration(color: color, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  p.nombre,
-                  style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: color),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text('Tú',
-                      style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold)),
-                ),
-              ],
+          Text(
+            'Tu hoja',
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontSize: 32, 
+              fontWeight: FontWeight.bold, 
+              color: color
             ),
           ),
-          const SizedBox(height: 20),
-          const Text('Tus respuestas anteriores:',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
+          Text(
+            'Nombre: ${p.nombre}',
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontSize: 20, 
+              color: Colors.black87
+            ),
+          ),
+          const Divider(color: Colors.black54, thickness: 1),
+          const SizedBox(height: 20),
           ..._curioso!.preguntas.asMap().entries.map((entry) {
             final respuesta = p.respuestas10Fijas[entry.key.toString()];
-            final textoRespuesta =
-                (respuesta == null || respuesta.isEmpty) ? '—' : respuesta;
+            final textoRespuesta = (respuesta == null || respuesta.isEmpty) ? '—' : respuesta;
             return _buildPreguntaConRespuesta(
               numero: entry.key + 1,
               pregunta: entry.value,
@@ -485,11 +474,7 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
           }),
           if (p.preguntaExtra.isNotEmpty) ...[
             const SizedBox(height: 20),
-            const Text('Tu pregunta extra:',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.purple)),
+            Text('Mi pregunta extra:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
             const SizedBox(height: 10),
             _buildPreguntaExtra(
               pregunta: p.preguntaExtra,
@@ -497,50 +482,10 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
               respuesta: p.respuestaSuPregunta,
             ),
           ],
-          if (p.respuestasAExtras.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            const Text('Tus respuestas a extras anteriores:',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.purple)),
-            const SizedBox(height: 10),
-            ...p.respuestasAExtras.entries.map((entry) {
-              final autor = _buscarAutorPregunta(entry.key);
-              return _buildPreguntaExtra(
-                pregunta: entry.key,
-                autor: autor,
-                respuesta: entry.value,
-              );
-            }),
-          ],
           if (pendientes.isNotEmpty) ...[
             const SizedBox(height: 25),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.orange, width: 2),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.notification_important,
-                      color: Colors.orange, size: 24),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Preguntas extra pendientes de contestar',
-                      style: TextStyle(
-                          color: Colors.orange,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 15),
+            Text('Preguntas extra pendientes:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
+            const SizedBox(height: 10),
             ...pendientes.map((pregunta) {
               final autor = _buscarAutorPregunta(pregunta);
               final respuestaOriginal = _buscarRespuestaOriginal(pregunta);
@@ -563,22 +508,17 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
                     : const Icon(Icons.send, color: Colors.white),
                 label: Text(
                   _enviando ? 'Enviando...' : 'Enviar Respuestas',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.green,
                   padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                 ),
               ),
             ),
@@ -598,10 +538,7 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
                   Expanded(
                     child: Text(
                       '¡No tienes preguntas pendientes!',
-                      style: TextStyle(
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14),
+                      style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                   ),
                 ],
@@ -614,68 +551,59 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
   }
 
   Widget _buildFormularioCompleto() {
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 80,
+    return Container(
+      decoration: const BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage('assets/images/hoja_cuadriculada.png'),
+          fit: BoxFit.cover,
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: ListView(
+        padding: const EdgeInsets.only(left: 50, top: 40, right: 30, bottom: 30),
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.blue.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.blue),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.info_outline, color: Colors.blue, size: 20),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Llena tu hoja del cuaderno. Opcionalmente puedes agregar tu propia pregunta.',
-                    style: TextStyle(color: Colors.blue, fontSize: 12),
-                  ),
-                ),
-              ],
+          Text(
+            'Tu hoja',
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontSize: 32, 
+              fontWeight: FontWeight.bold, 
+              color: Colors.deepPurple
             ),
           ),
+          const SizedBox(height: 10),
+          Text('Llena tu hoja del cuaderno.', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 18, color: Colors.black54)),
+          const Divider(color: Colors.black54, thickness: 1),
           const SizedBox(height: 20),
-          const Text('Tu nombre:',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text('Tu nombre:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 20, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           TextField(
             controller: _nombreController,
+            style: const TextStyle(fontFamily: 'Roboto', fontSize: 16),
             decoration: InputDecoration(
-              labelText: 'Tu nombre',
               hintText: 'Ej: María',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              prefixIcon: const Icon(Icons.person),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Colors.white.withValues(alpha: 0.8),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              prefixIcon: const Icon(Icons.person),
             ),
           ),
           const SizedBox(height: 15),
+          Text('Tu email (opcional):', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
           TextField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
+            style: const TextStyle(fontFamily: 'Roboto', fontSize: 16),
             decoration: InputDecoration(
-              labelText: 'Tu email (opcional)',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              prefixIcon: const Icon(Icons.email),
+              hintText: 'tu@email.com',
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Colors.white.withValues(alpha: 0.8),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              prefixIcon: const Icon(Icons.email),
             ),
           ),
           const SizedBox(height: 25),
-          const Text('Responde las 10 preguntas:',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text('Responde las 10 preguntas:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 20, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
           ..._curioso!.preguntas.asMap().entries.map((entry) {
             final controller = _respuestasControllers[entry.value]!;
@@ -687,11 +615,7 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
           }),
           if (_respuestasExtrasControllers.isNotEmpty) ...[
             const SizedBox(height: 25),
-            const Text('❓ Preguntas extra de otros:',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.purple)),
+            Text('❓ Preguntas extra de otros:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
             const SizedBox(height: 10),
             ..._respuestasExtrasControllers.entries.map((entry) {
               final autor = _buscarAutorPregunta(entry.key);
@@ -705,72 +629,41 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
             }),
           ],
           const SizedBox(height: 25),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.purple.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.purple, width: 1.5),
+          Text('¿Quieres agregar una pregunta extra?', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
+          const SizedBox(height: 5),
+          const Text('(Será contestada por los demás)', style: TextStyle(fontSize: 14, color: Colors.black54)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _preguntaExtraController,
+            keyboardType: TextInputType.multiline,
+            style: const TextStyle(fontFamily: 'Roboto', fontSize: 16),
+            maxLines: null,
+            minLines: 2,
+            decoration: InputDecoration(
+              hintText: 'Escribe tu pregunta aquí...',
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.8),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              prefixIcon: const Icon(Icons.help_outline, color: Colors.black),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.help_outline, color: Colors.purple, size: 18),
-                    SizedBox(width: 5),
-                    Text('Tu pregunta extra (opcional):',
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.purple)),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                const Text('(Será contestada por los demás)',
-                    style: TextStyle(color: Colors.grey, fontSize: 12)),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _preguntaExtraController,
-                  keyboardType: TextInputType.multiline,
-                  maxLines: null,
-                  minLines: 2,
-                  decoration: InputDecoration(
-                    labelText: 'Escribe tu pregunta',
-                    hintText: 'Ej: ¿Cuál es tu mayor secreto?',
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    prefixIcon: const Icon(Icons.help_outline),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 15),
-                const Text('Tu respuesta a tu propia pregunta:',
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.purple)),
-                const SizedBox(height: 5),
-                const Text('(Obligatorio si escribiste una pregunta)',
-                    style: TextStyle(color: Colors.grey, fontSize: 11)),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _respuestaMiPreguntaController,
-                  keyboardType: TextInputType.multiline,
-                  maxLines: null,
-                  minLines: 2,
-                  decoration: InputDecoration(
-                    labelText: 'Tu respuesta',
-                    hintText: 'Ej: Mi mayor secreto es...',
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    prefixIcon: const Icon(Icons.edit_note),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                ),
-              ],
+          ),
+          const SizedBox(height: 15),
+          Text('Tu respuesta a tu propia pregunta:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black)),
+          const SizedBox(height: 5),
+          const Text('(Obligatorio si escribiste una pregunta)', style: TextStyle(fontSize: 12, color: Colors.black54)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _respuestaMiPreguntaController,
+            keyboardType: TextInputType.multiline,
+            style: const TextStyle(fontFamily: 'Roboto', fontSize: 16),
+            maxLines: null,
+            minLines: 2,
+            decoration: InputDecoration(
+              hintText: 'Tu respuesta...',
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.8),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              prefixIcon: const Icon(Icons.edit_note, color: Colors.black),
             ),
           ),
           const SizedBox(height: 30),
@@ -782,22 +675,17 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                     )
                   : const Icon(Icons.send, color: Colors.white),
               label: Text(
                 _enviando ? 'Enviando...' : 'Enviar Respuestas',
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold),
+                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green,
                 padding: const EdgeInsets.symmetric(vertical: 18),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
               ),
             ),
           ),
@@ -807,62 +695,39 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
   }
 
   Widget _buildTabParticipanteLectura(Participante p, Color color) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      decoration: const BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage('assets/images/hoja_cuadriculada.png'),
+          fit: BoxFit.cover,
+        ),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.only(left: 50, top: 40, right: 30, bottom: 30),
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: color, width: 2),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration:
-                      BoxDecoration(color: color, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  p.nombre,
-                  style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: color),
-                ),
-                if (p.esDueno) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text('Dueño',
-                        style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ],
+          Text(
+            p.esDueno ? 'Hoja del Dueño' : 'Hoja de ${p.nombre}',
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontSize: 28, 
+              fontWeight: FontWeight.bold, 
+              color: color
             ),
           ),
-          const SizedBox(height: 20),
-          const Text('Sus respuestas:',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
+          Text(
+            'Nombre: ${p.nombre}',
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontSize: 20, 
+              color: Colors.black87
+            ),
+          ),
+          const Divider(color: Colors.black54, thickness: 1),
+          const SizedBox(height: 20),
           ..._curioso!.preguntas.asMap().entries.map((entry) {
             final respuesta = p.respuestas10Fijas[entry.key.toString()];
-            final textoRespuesta =
-                (respuesta == null || respuesta.isEmpty) ? '—' : respuesta;
+            final textoRespuesta = (respuesta == null || respuesta.isEmpty) ? '—' : respuesta;
             return _buildPreguntaConRespuesta(
               numero: entry.key + 1,
               pregunta: entry.value,
@@ -871,11 +736,7 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
           }),
           if (p.preguntaExtra.isNotEmpty) ...[
             const SizedBox(height: 20),
-            const Text('❓ Su pregunta extra:',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.purple)),
+            Text('Su pregunta extra:', style: TextStyle(fontFamily: _letraManuscrita ? 'cursive' : 'Roboto', fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
             const SizedBox(height: 10),
             _buildPreguntaExtra(
               pregunta: p.preguntaExtra,
@@ -895,21 +756,32 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 15),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.95),
+        color: Colors.white.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$numero. $pregunta',
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 14)),
-          const SizedBox(height: 8),
-          Text(respuesta,
-              style: const TextStyle(fontSize: 14, color: Colors.black87)),
+          Text(
+            '$numero. $pregunta', 
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontWeight: FontWeight.bold, 
+              fontSize: 14, 
+              color: Colors.black
+            )
+          ),
+          const SizedBox(height: 5),
+          Text(
+            respuesta, 
+            style: const TextStyle(
+              fontFamily: 'Roboto', 
+              fontSize: 10, 
+              color: Colors.black
+            )
+          ),
         ],
       ),
     );
@@ -922,29 +794,43 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 15),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.purple.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.purple, width: 1.5),
+        border: Border.all(color: Colors.black, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(pregunta,
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: Colors.purple)),
+          Text(
+            pregunta, 
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontWeight: FontWeight.bold, 
+              fontSize: 14, 
+              color: Colors.black
+            )
+          ),
           const SizedBox(height: 3),
-          Text('Pregunta de: $autor',
-              style: TextStyle(
-                  fontStyle: FontStyle.italic,
-                  fontSize: 11,
-                  color: Colors.purple[300])),
+          Text(
+            'Pregunta de: $autor', 
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontStyle: FontStyle.italic, 
+              fontSize: 12, 
+              color: Colors.black87
+            )
+          ),
           const SizedBox(height: 8),
-          Text(respuesta,
-              style: const TextStyle(fontSize: 14, color: Colors.black87)),
+          Text(
+            respuesta, 
+            style: const TextStyle(
+              fontFamily: 'Roboto', 
+              fontSize: 10, 
+              color: Colors.black87
+            )
+          ),
         ],
       ),
     );
@@ -957,32 +843,34 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 15),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.95),
+        color: Colors.white.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$numero. $pregunta',
-              style:
-                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-          const SizedBox(height: 8),
+          Text(
+            '$numero. $pregunta', 
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontWeight: FontWeight.bold, 
+              fontSize: 14, 
+              color: Colors.black
+            )
+          ),
+          const SizedBox(height: 5),
           TextField(
             controller: controller,
+            style: const TextStyle(fontFamily: 'Roboto', fontSize: 10, color: Colors.black),
             decoration: InputDecoration(
-              hintText: 'Tu respuesta',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              isDense: true,
-              prefixIcon: const Icon(Icons.edit_note,
-                  size: 20, color: Colors.green),
+              hintText: 'Escribe tu respuesta...',
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Colors.white.withValues(alpha: 0.8),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              isDense: true,
             ),
             maxLines: 2,
           ),
@@ -999,45 +887,49 @@ class _ContestarRondaScreenState extends State<ContestarRondaScreen>
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 15),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.purple.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.purple, width: 1.5),
+        border: Border.all(color: Colors.black, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(pregunta,
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: Colors.purple)),
+          Text(
+            pregunta, 
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontWeight: FontWeight.bold, 
+              fontSize: 14, 
+              color: Colors.black
+            )
+          ),
           const SizedBox(height: 3),
-          Text('Pregunta de: $autor',
-              style: TextStyle(
-                  fontStyle: FontStyle.italic,
-                  fontSize: 11,
-                  color: Colors.purple[300])),
+          Text(
+            'Pregunta de: $autor', 
+            style: TextStyle(
+              fontFamily: _letraManuscrita ? 'cursive' : 'Roboto',
+              fontStyle: FontStyle.italic, 
+              fontSize: 12, 
+              color: Colors.black87
+            )
+          ),
           if (respuestaOriginal.isNotEmpty) ...[
             const SizedBox(height: 5),
-            Text('💬 $autor: "$respuestaOriginal"',
-                style: const TextStyle(fontSize: 12, color: Colors.black87)),
+            Text('💬 $autor: "$respuestaOriginal"', style: const TextStyle(fontFamily: 'Roboto', fontSize: 10, color: Colors.black87)),
           ],
           const SizedBox(height: 8),
           TextField(
             controller: controller,
+            style: const TextStyle(fontFamily: 'Roboto', fontSize: 10, color: Colors.black),
             decoration: InputDecoration(
-              hintText: 'Tu respuesta',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              isDense: true,
-              prefixIcon: const Icon(Icons.edit_note,
-                  size: 20, color: Colors.purple),
+              hintText: 'Tu respuesta...',
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Colors.white.withValues(alpha: 0.8),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              isDense: true,
             ),
             maxLines: 2,
           ),
